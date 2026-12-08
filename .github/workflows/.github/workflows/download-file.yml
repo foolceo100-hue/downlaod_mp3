@@ -1,1 +1,49 @@
+name: Download File to Repo
 
+on:
+  workflow_dispatch:
+    inputs:
+      file_url:
+        description: 'Direct download URL of the file'
+        required: true
+        type: string
+      filename:
+        description: 'Filename to save as in the repository (optional)'
+        required: false
+        type: string
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download the file
+        run: |
+          URL="${{ github.event.inputs.file_url }}"
+          FILENAME="${{ github.event.inputs.filename }}"
+
+          if [ -z "$FILENAME" ]; then
+            FILENAME=$(basename "$URL" | cut -d'?' -f1)
+            if [ -z "$FILENAME" ] || [ "$FILENAME" = "/" ]; then
+              FILENAME="downloaded_file"
+            fi
+          fi
+
+          echo "Downloading: $URL"
+          echo "Saving as: $FILENAME"
+
+          curl -L --fail --retry 3 -o "$FILENAME" "$URL"
+
+          echo "Download completed. File size:"
+          ls -lh "$FILENAME"
+
+      - name: Commit and push the file
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git add .
+          git commit -m "Downloaded file via GitHub Actions" || echo "No changes to commit"
+          git push
